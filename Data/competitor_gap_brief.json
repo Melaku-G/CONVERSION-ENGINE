@@ -1,0 +1,61 @@
+{
+  "prospect": "Winder Research",
+  "sector": "",
+  "size_band": "unknown",
+  "prospect_ai_score": 0,
+  "peers_evaluated": 999,
+  "top_quartile_count": 249,
+  "top_quartile": [
+    {
+      "name": "Willmott Dixon",
+      "ai_score": 2,
+      "region": "EU",
+      "num_employees": "1001-5000"
+    },
+    {
+      "name": "CSL Executive Fulfillment",
+      "ai_score": 2,
+      "region": NaN,
+      "num_employees": "101-250"
+    },
+    {
+      "name": "Yichechuxing",
+      "ai_score": 2,
+      "region": "AS",
+      "num_employees": "1-10"
+    },
+    {
+      "name": "Consolety",
+      "ai_score": 1,
+      "region": "EU",
+      "num_employees": "1-10"
+    },
+    {
+      "name": "Study Crown Limited",
+      "ai_score": 1,
+      "region": "OC",
+      "num_employees": NaN
+    },
+    {
+      "name": "World of Wanderlust",
+      "ai_score": 1,
+      "region": "OC",
+      "num_employees": "1-10"
+    },
+    {
+      "name": "Constantin Hang Machine Production",
+      "ai_score": 1,
+      "region": "EU",
+      "num_employees": "11-50"
+    },
+    {
+      "name": "Western Borders",
+      "ai_score": 1,
+      "region": NaN,
+      "num_employees": "1-10"
+    }
+  ],
+  "gaps": [],
+  "sector_median_ai_score": 0.0,
+  "prospect_percentile": 57
+}

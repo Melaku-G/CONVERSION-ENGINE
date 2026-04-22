@@ -1,0 +1,60 @@
+{
+  "company": "Winder Research",
+  "domain": "winderresearch.com",
+  "enrichment_timestamp": "2026-04-22T08:12:39.224568+00:00",
+  "firmographics": {
+    "region": "EU",
+    "country": "GB",
+    "industries": [],
+    "num_employees": NaN,
+    "founded_date": NaN
+  },
+  "funding": {
+    "recent_rounds": [],
+    "total_rounds": 0,
+    "num_investors": NaN
+  },
+  "hiring": {
+    "open_roles_estimate": 0,
+    "engineering_velocity": "low",
+    "source": null,
+    "confidence": "low"
+  },
+  "layoffs": {
+    "recent_event": false,
+    "events": []
+  },
+  "leadership_changes": [],
+  "ai_maturity": {
+    "score": 0,
+    "confidence": "medium",
+    "raw_score": 0,
+    "max_score": 6,
+    "per_signal": {
+      "ai_ml_open_roles": {
+        "weight": 2,
+        "value": 0,
+        "evidence": "0 ML-related role keywords; velocity=low",
+        "confidence": "low"
+      },
+      "ml_leadership_title": {
+        "weight": 2,
+        "value": 0,
+        "evidence": "no AI exec found",
+        "confidence": "medium"
+      },
+      "data_ml_tech_stack": {
+        "weight": 1,
+        "value": 0,
+        "evidence": "Tech stack mentions: []",
+        "confidence": "low"
+      },
+      "exec_ai_commentary": {
+        "weight": 1,
+        "value": 0,
+        "evidence": "AI keywords in about/news text",
+        "confidence": "low"
+      }
+    }
+  }
+}

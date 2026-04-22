@@ -1,0 +1,366 @@
+"""
+Main agent orchestrator using Claude Sonnet 4.6 via OpenRouter.
+Manages the full prospect lifecycle: enrich → classify → email → qualify → book.
+Every LLM call is traced in Langfuse.
+"""
+
+from __future__ import annotations
+import os
+import json
+import uuid
+from datetime import datetime, timezone
+from typing import Any
+
+from openai import OpenAI
+from langfuse import Langfuse
+from dotenv import load_dotenv
+
+from .enrichment import pipeline as enrich_pipeline
+from .icp_classifier import classify, ICPResult
+from .email_handler import send as send_email, parse_reply_webhook
+from .sms_handler import send as send_sms
+from .hubspot_client import create_or_update_contact, log_activity
+from .calcom_client import get_slots, create_booking
+from .templates.email_templates import build_subject, build_body
+from .templates.sms_templates import scheduling_prompt
+from .sanitise import clean_prospect_inputs, clean
+
+load_dotenv()
+
+_LLM = OpenAI(
+    api_key=os.getenv("OPENROUTER_API_KEY", ""),
+    base_url="https://openrouter.ai/api/v1",
+)
+_MODEL = "anthropic/claude-sonnet-4-6"
+
+_langfuse = Langfuse(
+    public_key=os.getenv("LANGFUSE_PUBLIC_KEY", ""),
+    secret_key=os.getenv("LANGFUSE_SECRET_KEY", ""),
+    host=os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com"),
+)
+# Langfuse v3 renamed trace() → create_trace() in some releases; normalise here
+_lf_trace = getattr(_langfuse, "trace", None) or getattr(_langfuse, "create_trace", None)
+_lf_span  = getattr(_langfuse, "span",  None) or getattr(_langfuse, "create_span",  None)
+
+# ── Tool definitions ──────────────────────────────────────────────────────────
+
+_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_enrichment",
+            "description": "Run the full enrichment pipeline for a prospect company. Returns hiring_signal_brief and competitor_gap_brief.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "company_name": {"type": "string"},
+                    "domain": {"type": "string"},
+                },
+                "required": ["company_name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "classify_icp",
+            "description": "Classify the prospect into an ICP segment (1–4) with confidence.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "hiring_signal_brief": {"type": "object"},
+                },
+                "required": ["hiring_signal_brief"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "send_email",
+            "description": "Send a signal-grounded outreach email to the prospect.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "to": {"type": "string"},
+                    "subject": {"type": "string"},
+                    "body": {"type": "string"},
+                    "prospect_id": {"type": "string"},
+                },
+                "required": ["to", "subject", "body"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "send_sms",
+            "description": "Send an SMS to a warm lead (already replied to email) for scheduling.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "to": {"type": "string"},
+                    "message": {"type": "string"},
+                    "prospect_id": {"type": "string"},
+                },
+                "required": ["to", "message"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_calendar_slots",
+            "description": "Fetch available discovery call slots from Cal.com.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "book_call",
+            "description": "Book a discovery call on Cal.com for the prospect.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "slot_start": {"type": "string", "description": "ISO8601 datetime"},
+                    "attendee_name": {"type": "string"},
+                    "attendee_email": {"type": "string"},
+                    "notes": {"type": "string", "description": "Signal brief summary for the Tenacious delivery lead"},
+                },
+                "required": ["slot_start", "attendee_name", "attendee_email"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "log_to_hubspot",
+            "description": "Create or update the prospect's HubSpot contact record.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "email": {"type": "string"},
+                    "props": {"type": "object"},
+                },
+                "required": ["email", "props"],
+            },
+        },
+    },
+]
+
+# ── Tool router ───────────────────────────────────────────────────────────────
+
+import re as _re
+
+_BENCH_CAPACITY_RE = _re.compile(
+    r"\b\d+\s+(engineers?|developers?|consultants?|resources?)\s+(available|on\s+bench|ready|on\s+hand)",
+    _re.IGNORECASE,
+)
+_OVERCLAIM_RE = _re.compile(
+    r"scaling\s+aggressively|aggressively\s+(hiring|scaling|growing)|"
+    r"rapid(ly)?\s+(scal|grow|hir)|hypergrowth|explosive\s+growth",
+    _re.IGNORECASE,
+)
+
+
+def _check_email_body(body: str) -> str | None:
+    """Return a rejection reason string if the email body violates guardrails, else None."""
+    if _BENCH_CAPACITY_RE.search(body):
+        return "bench_capacity_commitment_detected"
+    if _OVERCLAIM_RE.search(body):
+        return "overclaim_on_hiring_signals"
+    return None
+
+
+def _dispatch_tool(name: str, args: dict) -> Any:
+    if name == "get_enrichment":
+        return enrich_pipeline.run(args["company_name"], args.get("domain", ""))
+
+    if name == "classify_icp":
+        result: ICPResult = classify(args["hiring_signal_brief"])
+        return {
+            "segment": result.segment,
+            "label": result.label,
+            "confidence": result.confidence,
+            "match": result.match,
+            "rationale": result.rationale,
+            "pitch_variant": result.pitch_variant,
+        }
+
+    if name == "send_email":
+        body = args["body"]
+        blocked = _check_email_body(body)
+        if blocked:
+            return {"status": "blocked", "reason": blocked}
+        return send_email(
+            to=args["to"],
+            subject=args["subject"],
+            body=body,
+            prospect_id=args.get("prospect_id", ""),
+        )
+
+    if name == "send_sms":
+        return send_sms(
+            to=args.get("to", ""),
+            message=args["message"],
+            prospect_id=args.get("prospect_id", ""),
+        )
+
+    if name == "get_calendar_slots":
+        return {"slots": get_slots()}
+
+    if name == "book_call":
+        return create_booking(
+            slot_start=args["slot_start"],
+            attendee_name=args["attendee_name"],
+            attendee_email=args["attendee_email"],
+            notes=args.get("notes", ""),
+        )
+
+    if name == "log_to_hubspot":
+        return create_or_update_contact(args["email"], args["props"])
+
+    return {"error": f"unknown tool: {name}"}
+
+
+# ── System prompt ─────────────────────────────────────────────────────────────
+
+_SYSTEM = """You are the Tenacious Conversion Engine — an outbound SDR agent for Tenacious Consulting and Outsourcing.
+
+Your job:
+1. Enrich the prospect using get_enrichment.
+2. Classify ICP segment using classify_icp.
+3. Log the contact to HubSpot using log_to_hubspot.
+4. Compose and send a signal-grounded email using send_email. The email MUST be grounded in the hiring_signal_brief — only assert what the data supports. Hedge when signals are weak.
+5. If the prospect is warm (has replied), send an SMS scheduling prompt using send_sms, then fetch calendar slots and book the call using book_call.
+
+Rules:
+- NEVER over-claim. If open_roles_estimate < 5, do NOT say "you are scaling aggressively".
+- NEVER commit to bench capacity — that is for the Tenacious delivery lead.
+- Segment 4 pitch requires ai_maturity.score >= 2.
+- If ICP confidence is "low", send a generic exploratory email, not a segment-specific pitch.
+- All emails are tagged [DRAFT] and must not reference real prospect data beyond public signals.
+- Channel order: email first → SMS for warm leads → Cal.com for booking.
+"""
+
+
+# ── Main run function ─────────────────────────────────────────────────────────
+
+def run_prospect(
+    company_name: str,
+    contact_email: str,
+    contact_name: str = "there",
+    phone: str = "",
+    domain: str = "",
+    warm: bool = False,
+    prospect_id: str | None = None,
+) -> dict:
+    """Run the full prospect pipeline for one synthetic prospect."""
+    sanitised = clean_prospect_inputs(
+        company_name=company_name, contact_email=contact_email,
+        contact_name=contact_name, phone=phone, domain=domain,
+    )
+    company_name  = sanitised["company_name"]
+    contact_email = sanitised["contact_email"]
+    contact_name  = sanitised["contact_name"]
+    phone         = sanitised["phone"]
+    domain        = sanitised["domain"]
+
+    pid = prospect_id or str(uuid.uuid4())[:8]
+    trace = _lf_trace(name="prospect-run", user_id=contact_email,
+                      metadata={"company": company_name, "prospect_id": pid}) if _lf_trace else None
+
+    messages = [
+        {"role": "system", "content": _SYSTEM},
+        {
+            "role": "user",
+            "content": (
+                f"Process this prospect:\n"
+                f"Company: {company_name}\n"
+                f"Domain: {domain}\n"
+                f"Contact name: {contact_name}\n"
+                f"Contact email: {contact_email}\n"
+                f"Phone: {phone}\n"
+                f"Warm lead (has replied): {warm}\n"
+                f"Prospect ID: {pid}\n\n"
+                f"Run the full pipeline: enrich → classify → log to HubSpot → send outreach email. "
+                f"If warm=True, also send SMS and book a discovery call."
+            ),
+        },
+    ]
+
+    max_steps = 15
+    results = []
+
+    for step in range(max_steps):
+        span = (_lf_span(trace_id=trace.id, name=f"llm-step-{step}") if (trace and _lf_span) else None)
+        response = _LLM.chat.completions.create(
+            model=_MODEL,
+            messages=messages,
+            tools=_TOOLS,
+            tool_choice="auto",
+            max_tokens=4096,
+        )
+        if span and hasattr(span, "end"):
+            span.end()
+
+        msg = response.choices[0].message
+
+        if msg.tool_calls:
+            messages.append(msg)
+            for tc in msg.tool_calls:
+                args = json.loads(tc.function.arguments)
+                tool_result = _dispatch_tool(tc.function.name, args)
+                results.append({"tool": tc.function.name, "result": tool_result})
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": tc.id,
+                    "content": json.dumps(tool_result),
+                })
+        else:
+            # Agent is done
+            results.append({"final_message": msg.content})
+            break
+
+    if trace and hasattr(trace, "update"):
+        trace.update(output=json.dumps(results[-3:]))
+    return {"prospect_id": pid, "steps": len(results), "results": results}
+
+
+def handle_email_reply(webhook_payload: dict) -> dict:
+    """Handle an inbound email reply — qualify and book if warranted."""
+    parsed = parse_reply_webhook(webhook_payload)
+    prospect_id = parsed.get("prospect_id", "")
+    from_email = parsed.get("from_email", "")
+    reply_text = parsed.get("text", "")
+
+    trace = _lf_trace(name="email-reply", user_id=from_email,
+                     metadata={"prospect_id": prospect_id}) if _lf_trace else None
+
+    messages = [
+        {"role": "system", "content": _SYSTEM},
+        {
+            "role": "user",
+            "content": (
+                f"A prospect replied to our outreach email.\n"
+                f"From: {from_email}\n"
+                f"Prospect ID: {prospect_id}\n"
+                f"Reply text: {reply_text}\n\n"
+                f"Determine if this is a positive reply. If yes, fetch calendar slots "
+                f"and reply with a booking link. If negative, acknowledge politely and close the thread. "
+                f"Log the interaction to HubSpot."
+            ),
+        },
+    ]
+
+    response = _LLM.chat.completions.create(
+        model=_MODEL,
+        messages=messages,
+        tools=_TOOLS,
+        tool_choice="auto",
+        max_tokens=4096,
+    )
+    if trace and hasattr(trace, "end"):
+        trace.end()
+    return {"status": "handled", "from": from_email}

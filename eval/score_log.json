@@ -1,0 +1,18 @@
+{
+  "run_id": "dev_baseline",
+  "timestamp": "2026-04-21T07:49:56.262282+00:00",
+  "model": "openrouter/deepseek/deepseek-chat-v3-0324",
+  "domain": "retail",
+  "split": "base",
+  "num_tasks": 30,
+  "num_trials": 5,
+  "seed": 300,
+  "n_simulations": 105,
+  "pass_at_1": 0.181,
+  "ci_95_low": 0.119,
+  "ci_95_high": 0.2654,
+  "cost_per_run_usd": 0.002005,
+  "total_cost_usd": 0.2105,
+  "p50_latency_s": 76.33,
+  "p95_latency_s": 193.29
+}
