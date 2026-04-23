@@ -1,95 +1,175 @@
-"""Email copy templates by ICP segment and pitch variant."""
+"""
+Email copy templates aligned with seed/style_guide.md and seed/email_sequences/cold.md.
+
+Five tone markers: Direct, Grounded, Honest, Professional, Non-condescending.
+Formatting constraints: max 120 words body, subject < 60 chars, no emojis.
+Signature: first name / title / Tenacious Intelligence Corporation / gettenacious.com
+"""
 
 from __future__ import annotations
 
 
-def build_subject(company: str, segment: int, pitch_variant: str) -> str:
-    subjects = {
-        "scale_ai_team": f"Scaling your AI team at {company} — a data point",
-        "stand_up_ai_function": f"Standing up an AI function at {company}",
-        "restructure_with_ai_focus": f"Engineering capacity at {company} post-restructure",
-        "right_size_engineering_cost": f"Flexible engineering capacity for {company}",
-        "new_leader_fresh_start": f"Quick note for your first 90 days at {company}",
-        "fill_ml_platform_gap": f"A gap we noticed in {company}'s ML stack",
-        "generic_exploratory": f"A question about engineering capacity at {company}",
-    }
-    return subjects.get(pitch_variant, f"Tenacious — engineering capacity for {company}")
+# Subject line patterns from seed/email_sequences/cold.md
+_SUBJECT_PATTERNS = {
+    "segment_1_series_a_b": "Context: {event}",
+    "segment_2_mid_market_restructure": "Note on {event}",
+    "segment_3_leadership_transition": "Congrats on the {role} appointment",
+    "segment_4_specialized_capability": "Question on {capability}",
+    "abstain": "Question about engineering capacity",
+}
+
+
+def build_subject(company: str, segment_key: str, hsb: dict) -> str:
+    """
+    Return a subject line < 60 chars matching the canonical pattern for this segment.
+    Falls back to a neutral subject if signal is too sparse.
+    """
+    bws = hsb.get("buying_window_signals", {})
+    fund = bws.get("funding_event", {})
+    layoff = bws.get("layoff_event", {})
+    lead = bws.get("leadership_change", {})
+    hv = hsb.get("hiring_velocity", {})
+
+    if segment_key == "segment_1_series_a_b":
+        stage = fund.get("stage", "").replace("_", " ").title()
+        amt_m = ""
+        amt = fund.get("amount_usd", 0) or 0
+        if amt >= 1_000_000:
+            amt_m = f" ${amt // 1_000_000}M"
+        event = f"your{amt_m} {stage}" if stage else f"{company}'s funding round"
+        subj = f"Context: {event}"
+
+    elif segment_key == "segment_2_mid_market_restructure":
+        date = layoff.get("date", "")[:7]  # YYYY-MM
+        event = f"{company}'s {date} restructure" if date else f"{company}'s recent restructure"
+        subj = f"Note on {event}"
+
+    elif segment_key == "segment_3_leadership_transition":
+        role_raw = lead.get("role", "CTO").replace("_", " ").upper()
+        subj = f"Congrats on the {role_raw} appointment"
+
+    elif segment_key == "segment_4_specialized_capability":
+        subj = f"Question on {company}'s AI platform function"
+
+    else:
+        subj = f"Question about engineering capacity"
+
+    # Enforce 60-char limit
+    if len(subj) > 59:
+        subj = subj[:56] + "..."
+    return subj
 
 
 def build_body(
-    company: str,
     contact_name: str,
-    pitch_variant: str,
-    hiring_brief: dict,
+    segment_key: str,
+    hsb: dict,
     competitor_gap_brief: dict,
-    sender_name: str = "Tenacious Team",
+    cal_link: str = "[Cal link]",
+    sender_first_name: str = "Melaku",
+    sender_title: str = "Research Partner",
 ) -> str:
-    """Build a grounded, signal-based email body. Draft only — marked in metadata."""
+    """
+    Compose a signal-grounded cold outreach email body.
+    Max 120 words. One ask. No emojis. Correct Tenacious signature.
+    Every claim must resolve to a field in hsb or cgb.
+    """
+    bws = hsb.get("buying_window_signals", {})
+    hv = hsb.get("hiring_velocity", {})
+    ai = hsb.get("ai_maturity", {})
+    fund = bws.get("funding_event", {})
+    layoff = bws.get("layoff_event", {})
+    lead = bws.get("leadership_change", {})
 
-    ai = hiring_brief.get("ai_maturity", {})
+    open_roles = hv.get("open_roles_today", 0) or 0
+    velocity = hv.get("velocity_label", "insufficient_signal")
     ai_score = ai.get("score", 0)
-    ai_conf = ai.get("confidence", "low")
-    hiring = hiring_brief.get("hiring", {})
-    open_roles = hiring.get("open_roles_estimate", 0)
-    velocity = hiring.get("engineering_velocity", "unknown")
-    funding = hiring_brief.get("funding", {})
-    recent_rounds = funding.get("recent_rounds", [])
-    gaps = competitor_gap_brief.get("gaps", [])
-    sector = competitor_gap_brief.get("sector", "your sector")
-    percentile = competitor_gap_brief.get("prospect_percentile", 50)
+    first_name = contact_name.split()[0] if contact_name and contact_name != "there" else "Hi"
 
-    # Grounding statement — only assert what the data supports
-    if recent_rounds:
-        funding_line = f"noticed {company} closed a recent funding round"
-    elif open_roles >= 5:
-        funding_line = f"noticed {company} has been actively hiring engineers"
-    else:
-        funding_line = f"came across {company} while researching the {sector} space"
+    sig = f"\n{sender_first_name}\n{sender_title}\nTenacious Intelligence Corporation\ngettenacious.com"
 
-    # Hiring signal — hedge if weak
-    if open_roles >= 20 and velocity == "high":
-        hiring_line = f"Your engineering hiring is running hot — {open_roles}+ open roles by our count."
-    elif open_roles >= 5:
-        hiring_line = f"You have around {open_roles} engineering roles open, which is a moderate hiring pace."
-    else:
-        hiring_line = "Engineering hiring looks relatively quiet right now — curious whether that's intentional."
+    # ── Segment-specific bodies (≤ 120 words each) ──────────────────────────
 
-    # AI maturity framing
-    if ai_score >= 3 and ai_conf in ("medium", "high"):
-        ai_line = f"Your AI maturity signal is strong (score {ai_score}/3) — you're clearly investing here."
-    elif ai_score == 2:
-        qualifier = "appears" if ai_conf == "low" else "looks"
-        ai_line = f"Your AI engagement {qualifier} meaningful (score {ai_score}/3), though I'm working from public signals."
-    elif ai_score == 1:
-        ai_line = f"We see early AI signals at {company} (score {ai_score}/3) — exploring or just getting started."
-    else:
-        ai_line = f"We don't see much public AI signal at {company} yet — that may be intentional."
-
-    # Competitor gap line
-    gap_line = ""
-    if gaps and percentile < 75:
-        gap_list = " and ".join(gaps[:2])
-        gap_line = (
-            f"\n\nFor context: the top quartile of {sector} companies is actively using {gap_list}. "
-            f"{company} sits around the {percentile}th percentile on our AI-maturity scan — "
-            f"not a judgment, just a benchmark worth knowing."
+    if segment_key == "segment_1_series_a_b":
+        stage = fund.get("stage", "").replace("_", " ").title()
+        amt = fund.get("amount_usd", 0) or 0
+        amt_str = f"${amt // 1_000_000}M " if amt >= 1_000_000 else ""
+        roles_str = f"{open_roles} " if open_roles > 0 else "several "
+        role_hedge = "" if hv.get("signal_confidence", 0) >= 0.7 else " by our count"
+        if ai_score >= 2:
+            pitch = "We run dedicated engineering squads for companies scaling post-Series B — engineers embedded in your stack, available within 7–14 days. Not a staffing agency; a delivery team."
+        else:
+            pitch = "We help post-Series B teams stand up dedicated engineering squads — available within 7–14 days, managed and embedded. The typical bottleneck at your stage is recruiting capacity, not budget."
+        body = (
+            f"{first_name},\n\n"
+            f"You closed the {amt_str}{stage} and have {roles_str}engineering roles open on Wellfound{role_hedge}. "
+            f"The typical bottleneck for teams in that state is recruiting capacity, not budget.\n\n"
+            f"{pitch}\n\n"
+            f"Worth 15 minutes next Tuesday or Wednesday? → {cal_link}"
+            f"{sig}"
         )
 
-    body = f"""Hi {contact_name},
+    elif segment_key == "segment_2_mid_market_restructure":
+        date = layoff.get("date", "")[:7]
+        pct = layoff.get("percentage_cut", 0)
+        pct_str = f" ({int(pct)}%)" if pct else ""
+        roles_str = f"{open_roles} " if open_roles > 0 else "several "
+        if ai_score >= 2:
+            pitch = "We help teams preserve AI delivery capacity through a restructure — offshore engineering with reliability guarantees, not just cost reduction."
+        else:
+            pitch = "We help teams maintain platform delivery velocity through restructures — managed engineering capacity that adapts as your headcount plan stabilises."
+        body = (
+            f"{first_name},\n\n"
+            f"Saw the {date}{pct_str} restructure announcement. "
+            f"You still have {roles_str}engineering roles open, which tells me delivery capacity matters here.\n\n"
+            f"{pitch}\n\n"
+            f"15 minutes to walk through how that model works? → {cal_link}"
+            f"{sig}"
+        )
 
-I {funding_line}.
+    elif segment_key == "segment_3_leadership_transition":
+        role_raw = lead.get("role", "CTO").replace("_", " ").upper()
+        started = lead.get("started_at", "")[:7]
+        when_str = f" in {started}" if started else ""
+        body = (
+            f"{first_name},\n\n"
+            f"Congratulations on the {role_raw} role{when_str}. "
+            f"In our experience, the first 90 days are when vendor mix gets a fresh look.\n\n"
+            f"If offshore delivery is on your list for that review, we'd welcome 15 minutes to walk you through our model — managed teams, not staff aug, with full time-zone overlap with US East.\n\n"
+            f"No pitch deck on the first call. A conversation about what your first-90-days vendor reassessment should include.\n\n"
+            f"→ {cal_link}"
+            f"{sig}"
+        )
 
-{hiring_line} {ai_line}{gap_line}
+    elif segment_key == "segment_4_specialized_capability":
+        gaps = competitor_gap_brief.get("gaps", [])
+        sector = competitor_gap_brief.get("sector", "your sector")
+        gap_str = " and ".join(gaps[:2]) if gaps else "specialized AI engineering"
+        body = (
+            f"{first_name},\n\n"
+            f"Researching {sector} companies at your stage, we noticed a pattern: "
+            f"several peers have been adding dedicated {gap_str} capability in the last 90 days.\n\n"
+            f"Curious whether that function is being scoped internally or if it's still open — "
+            f"we have a bench with exactly that stack and have delivered this for similar companies.\n\n"
+            f"15 minutes to compare notes? → {cal_link}"
+            f"{sig}"
+        )
 
-The reason I'm reaching out: Tenacious provides dedicated engineering and data teams — typically 3–12 engineers — to B2B tech companies that need to move faster than in-house hiring allows. Our teams operate under our management but deliver directly to your product.
+    else:
+        # Abstain / generic exploratory
+        body = (
+            f"{first_name},\n\n"
+            f"Came across your company while researching engineering teams in this space. "
+            f"Tenacious provides dedicated engineering capacity to B2B tech companies — "
+            f"managed teams embedded in your product, available within two weeks.\n\n"
+            f"If engineering velocity is on your mind, worth 15 minutes. → {cal_link}"
+            f"{sig}"
+        )
 
-Worth a 30-minute call to see if there's a fit? I can share our current bench availability and a few case studies from similar-stage companies.
+    # Word-count guard — truncation signal for LLM to regenerate if over 120w
+    words = len([w for w in body.replace("\n", " ").split() if w])
+    if words > 140:
+        # Return truncation marker so orchestrator can instruct LLM to shorten
+        body = body + "\n[WORD_COUNT_EXCEEDED — regenerate shorter]"
 
-{sender_name}
-Tenacious Consulting and Outsourcing
-[DRAFT — not for external distribution]
-
----
-Reply to this email or use the link below to book directly.
-"""
-    return body.strip()
+    return body

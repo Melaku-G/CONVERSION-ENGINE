@@ -1,19 +1,19 @@
 # τ²-Bench Retail Baseline
 
-**Run date**: 2026-04-21
-**Model (agent + user)**: `openrouter/deepseek/deepseek-chat-v3-0324`
-**Domain**: retail · **Split**: base · **Tasks**: 30 · **Trials**: 5
+**Run date**: 2026-04-23
+**Model (agent + user)**: `openrouter/deepseek/deepseek-v3.2`
+**Domain**: retail · **Split**: base · **Tasks**: 30 · **Trials**: 1
 
 ## Results
 
 | Metric | Value |
 |--------|-------|
-| pass@1 | **0.181** |
-| 95% CI | [0.119, 0.2654] |
-| Cost/run | $0.002005 |
-| p50 latency | 76.33 s |
-| p95 latency | 193.29 s |
-| Total simulations | 105 |
+| pass@1 | **0.7** |
+| 95% CI | [0.5457, 0.8193] |
+| Cost/run | $0.0 |
+| p50 latency | 122.59 s |
+| p95 latency | 346.97 s |
+| Total simulations | 40 |
 
 ## What was reproduced
 

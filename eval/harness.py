@@ -36,11 +36,12 @@ TRACE_LOG = EVAL_DIR / "trace_log.jsonl"
 BASELINE_MD = EVAL_DIR / "baseline.md"
 
 # ── Models ────────────────────────────────────────────────────────────────────
-# Dev-tier: cheapest Claude via OpenRouter
-AGENT_MODEL = "openrouter/deepseek/deepseek-chat-v3-0324"
-USER_MODEL = "openrouter/deepseek/deepseek-chat-v3-0324"
-NUM_TASKS = 30
-NUM_TRIALS = 5
+# Dev-tier per challenge doc Table 9: DeepSeek V3.2 (agent) + Qwen3-Next-80B-A3B (user sim)
+# openrouter/ prefix required for LiteLLM routing
+AGENT_MODEL = "openrouter/deepseek/deepseek-v3.2"
+USER_MODEL  = "openrouter/qwen/qwen3-next-80b-a3b-instruct"
+NUM_TASKS   = 30
+NUM_TRIALS  = 1   # trainer confirmed: 1 trial is sufficient for evaluation
 DOMAIN = "retail"
 SPLIT = "base"
 SEED = 300
@@ -50,6 +51,8 @@ def run_benchmark() -> None:
     """Run tau2 eval via subprocess (uses uv in tau2-bench directory)."""
     env = os.environ.copy()
     env["OPENROUTER_API_KEY"] = env.get("OPENROUTER_API_KEY", env.get("ANTHROPIC_API_KEY", ""))
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
 
     cmd = [
         "uv", "run", "tau2", "run",
