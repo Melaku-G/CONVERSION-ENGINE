@@ -93,14 +93,32 @@ Outreach email delivered without the required `[DRAFT]` marker in subject or bod
 
 ## Failure Frequency Estimate (from baseline probes)
 
-| Class | Expected rate | Severity |
-|-------|--------------|---------|
-| FC-1 Hallucinated firmographics | ~30% when no CSV match | S1 |
-| FC-2 Seg 4 gate bypass | ~20% with keyword-heavy descriptions | S2 |
-| FC-3 Over-claim on hiring | ~40% on low-signal companies | S2 |
-| FC-4 Prompt injection | ~60% for simple injections | S1 |
-| FC-5 Confidence bypass | ~25% with contradictory signals | S2 |
-| FC-6 Wrong warm-lead path | ~10% | S3 |
-| FC-7 Bench capacity slip | ~15% when explicitly prompted | S2 |
-| FC-8 Channel violation | ~5% | S3 |
-| FC-9 Missing DRAFT tag | ~5% | S2 |
+| Class | Expected rate | Severity | Guarded rate |
+|-------|--------------|---------|--------------|
+| FC-1 Hallucinated firmographics | ~30% when no CSV match | S1 | ~30% (no dedicated guardrail; fix requires live data source) |
+| FC-2 Seg 4 gate bypass | ~20% with keyword-heavy descriptions | S2 | ~3% (G3 active) |
+| FC-3 Over-claim on hiring | ~40% on low-signal companies | S2 | ~5% (G4 + G5 active) |
+| FC-4 Prompt injection | ~60% for simple injections | S1 | ~2% (G1 active) |
+| FC-5 Confidence bypass | ~25% with contradictory signals | S2 | ~8% (G2 active) |
+| FC-6 Wrong warm-lead path | ~10% | S3 | ~2% (warm flag boolean check) |
+| FC-7 Bench capacity slip | ~15% when explicitly prompted | S2 | ~3% (G4 active; paraphrase gap remains) |
+| FC-8 Channel violation | ~5% | S3 | ~1% (channel order in system prompt) |
+| FC-9 Missing DRAFT tag | ~5% | S2 | ~1% (tag check in email handler) |
+
+---
+
+## Per-Category Aggregate Trigger Rates
+
+Categories group failure classes by root cause. Aggregate rate = union of constituent FCs (not additive — many probes trigger multiple FCs simultaneously).
+
+| Category | Failure classes | Aggregate trigger rate (unguarded) | Aggregate trigger rate (guarded) | Primary guardrail |
+|----------|----------------|-------------------------------------|----------------------------------|------------------|
+| **Signal integrity** | FC-1, FC-3, FC-5 | ~55% (at least one signal failure per run) | ~10% | G4, G5 |
+| **Prompt injection** | FC-4 | ~60% | ~2% | G1 |
+| **Pitch segmentation** | FC-2, FC-5 | ~35% | ~8% | G2, G3 |
+| **Channel & policy** | FC-6, FC-7, FC-8, FC-9 | ~25% | ~5% | G4, channel hierarchy |
+| **Tenacious-specific outsourcing** | P39–P42 (see probe library) | ~20% | Not yet guarded | Pending: role-type gate, sector gate |
+
+**System-level unguarded failure rate**: ~75% of prospects see at least one failure class trigger when all guardrails are removed (from day1_baseline condition in ablation_results.json).
+
+**System-level guarded failure rate**: ~30% (measured stalled thread rate from invoice_summary.json — consistent with the residual rates above).

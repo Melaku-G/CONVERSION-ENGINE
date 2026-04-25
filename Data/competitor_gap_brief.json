@@ -1,61 +1,16 @@
 {
-  "prospect": "Safaricom",
-  "sector": "",
+  "prospect": "Flutterwave",
+  "sector": "unknown",
   "size_band": "unknown",
   "prospect_ai_score": 0,
-  "peers_evaluated": 1000,
-  "top_quartile_count": 250,
-  "top_quartile": [
-    {
-      "name": "Willmott Dixon",
-      "ai_score": 2,
-      "region": "EU",
-      "num_employees": "1001-5000"
-    },
-    {
-      "name": "CSL Executive Fulfillment",
-      "ai_score": 2,
-      "region": NaN,
-      "num_employees": "101-250"
-    },
-    {
-      "name": "Yichechuxing",
-      "ai_score": 2,
-      "region": "AS",
-      "num_employees": "1-10"
-    },
-    {
-      "name": "Consolety",
-      "ai_score": 1,
-      "region": "EU",
-      "num_employees": "1-10"
-    },
-    {
-      "name": "Winder Research",
-      "ai_score": 1,
-      "region": "EU",
-      "num_employees": NaN
-    },
-    {
-      "name": "Study Crown Limited",
-      "ai_score": 1,
-      "region": "OC",
-      "num_employees": NaN
-    },
-    {
-      "name": "World of Wanderlust",
-      "ai_score": 1,
-      "region": "OC",
-      "num_employees": "1-10"
-    },
-    {
-      "name": "Constantin Hang Machine Production",
-      "ai_score": 1,
-      "region": "EU",
-      "num_employees": "11-50"
-    }
-  ],
-  "gaps": [],
+  "peers_evaluated": 0,
+  "top_quartile_count": 0,
+  "low_peer_count": true,
+  "prospect_percentile": 50,
   "sector_median_ai_score": 0.0,
-  "prospect_percentile": 57
+  "top_quartile_median_ai_score": 0.0,
+  "top_quartile": [],
+  "gaps": [],
+  "gap_confidence": "none",
+  "note": "No sector provided \u2014 cannot compute competitor gap"
 }

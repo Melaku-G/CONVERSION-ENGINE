@@ -30,8 +30,9 @@ load_dotenv()
 _LLM = OpenAI(
     api_key=os.getenv("OPENROUTER_API_KEY", ""),
     base_url="https://openrouter.ai/api/v1",
+    timeout=300,
 )
-_MODEL = "anthropic/claude-sonnet-4-6"
+_MODEL = os.getenv("AGENT_MODEL", "deepseek/deepseek-v3.2")
 
 _langfuse = Langfuse(
     public_key=os.getenv("LANGFUSE_PUBLIC_KEY", ""),

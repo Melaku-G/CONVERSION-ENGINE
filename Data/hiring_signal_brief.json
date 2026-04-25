@@ -1,7 +1,7 @@
 {
-  "prospect_domain": "safaricom.co.ke",
-  "prospect_name": "Safaricom",
-  "generated_at": "2026-04-25T16:49:53.960530+00:00",
+  "prospect_domain": "flutterwave.com",
+  "prospect_name": "Flutterwave",
+  "generated_at": "2026-04-25T19:41:30.667105+00:00",
   "primary_segment_match": "abstain",
   "segment_confidence": 0.3,
   "ai_maturity": {
@@ -66,28 +66,28 @@
     {
       "source": "crunchbase_odm",
       "status": "success",
-      "fetched_at": "2026-04-25T16:49:53.960530+00:00"
+      "fetched_at": "2026-04-25T19:41:30.667105+00:00"
     },
     {
       "source": "builtin_jobs",
       "status": "blocked",
-      "fetched_at": "2026-04-25T16:49:53.960530+00:00"
+      "fetched_at": "2026-04-25T19:41:30.667105+00:00"
     },
     {
       "source": "wellfound_jobs",
       "status": "partial",
-      "fetched_at": "2026-04-25T16:49:53.960530+00:00"
+      "fetched_at": "2026-04-25T19:41:30.667105+00:00"
     },
     {
       "source": "layoffs_fyi",
       "status": "blocked",
-      "fetched_at": "2026-04-25T16:49:53.960530+00:00",
+      "fetched_at": "2026-04-25T19:41:30.667105+00:00",
       "error_message": "js_rendered_no_rows"
     },
     {
       "source": "github_public_org",
       "status": "no_data",
-      "fetched_at": "2026-04-25T16:49:53.960530+00:00"
+      "fetched_at": "2026-04-25T19:41:30.667105+00:00"
     }
   ],
   "honesty_flags": [
