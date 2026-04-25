@@ -1,6 +1,6 @@
 # τ²-Bench Retail Baseline
 
-**Run date**: 2026-04-23
+**Run date**: 2026-04-25
 **Model (agent + user)**: `openrouter/deepseek/deepseek-v3.2`
 **Domain**: retail · **Split**: base · **Tasks**: 30 · **Trials**: 1
 

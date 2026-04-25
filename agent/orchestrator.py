@@ -193,13 +193,17 @@ def _check_email_body(body: str) -> dict | None:
     return None
 
 
-def _dispatch_tool(name: str, args: dict) -> Any:
+def _dispatch_tool(name: str, args: dict, ctx: dict | None = None) -> Any:
     if name == "get_enrichment":
-        return enrich_pipeline.run(args["company_name"], args.get("domain", ""))
+        result = enrich_pipeline.run(args["company_name"], args.get("domain", ""))
+        if ctx is not None:
+            ctx["hsb"] = result.get("hiring_signal_brief", {})
+            ctx["cgb"] = result.get("competitor_gap_brief", {})
+        return result
 
     if name == "classify_icp":
         result: ICPResult = classify(args["hiring_signal_brief"])
-        return {
+        icp_out = {
             "segment": result.segment,
             "segment_key": result.segment_key,
             "label": result.label,
@@ -209,6 +213,9 @@ def _dispatch_tool(name: str, args: dict) -> Any:
             "filters_fired": result.filters_fired,
             "disqualifiers_fired": result.disqualifiers_fired,
         }
+        if ctx is not None:
+            ctx["icp"] = icp_out
+        return icp_out
 
     if name == "send_email":
         body = args["body"]
@@ -245,7 +252,18 @@ def _dispatch_tool(name: str, args: dict) -> Any:
         )
 
     if name == "log_to_hubspot":
-        return create_or_update_contact(args["email"], args["props"])
+        props = dict(args.get("props") or {})
+        # Auto-populate from cached enrichment so we don't rely on the LLM
+        # to remember the exact field names.
+        if ctx:
+            hsb = ctx.get("hsb", {})
+            icp = ctx.get("icp", {})
+            props.setdefault("ai_maturity_score", hsb.get("ai_maturity", {}).get("score", ""))
+            props.setdefault("icp_segment", icp.get("segment_key", ""))
+            props.setdefault("icp_label", icp.get("pitch_variant", icp.get("label", "")))
+            props.setdefault("engineering_velocity",
+                             hsb.get("hiring_velocity", {}).get("velocity_label", ""))
+        return create_or_update_contact(args["email"], props)
 
     return {"error": f"unknown tool: {name}"}
 
@@ -257,7 +275,11 @@ _SYSTEM = """You are the Tenacious Conversion Engine — an outbound SDR agent f
 ## Pipeline (follow in order)
 1. Enrich the prospect: get_enrichment → returns hiring_signal_brief + competitor_gap_brief.
 2. Classify ICP: classify_icp → returns segment_key, segment_confidence (0–1 float), pitch_variant.
-3. Log to HubSpot: log_to_hubspot with enrichment fields.
+3. Log to HubSpot: log_to_hubspot with these exact prop keys:
+   { "company": <prospect name>, "domain": <domain>,
+     "ai_maturity_score": <hiring_signal_brief.ai_maturity.score as integer>,
+     "icp_segment": <segment_key>, "icp_label": <pitch_variant>,
+     "engineering_velocity": <hiring_signal_brief.hiring_velocity.velocity_label> }
 4. Compose and send a signal-grounded email: send_email.
 5. If warm=True (prospect has already replied): send_sms → get_calendar_slots → book_call.
 
@@ -361,6 +383,7 @@ def run_prospect(
 
     max_steps = 15
     results = []
+    _ctx: dict = {}  # caches enrichment + ICP results for auto-populating HubSpot
 
     for step in range(max_steps):
         span = (_lf_span(trace_id=trace.id, name=f"llm-step-{step}") if (trace and _lf_span) else None)
@@ -380,7 +403,10 @@ def run_prospect(
             messages.append(msg)
             for tc in msg.tool_calls:
                 args = json.loads(tc.function.arguments)
-                tool_result = _dispatch_tool(tc.function.name, args)
+                print(f"[{pid}] → {tc.function.name}", flush=True)
+                tool_result = _dispatch_tool(tc.function.name, args, ctx=_ctx)
+                status = tool_result.get("status", "ok") if isinstance(tool_result, dict) else "ok"
+                print(f"[{pid}] ✓ {tc.function.name} ({status})", flush=True)
                 results.append({"tool": tc.function.name, "result": tool_result})
                 messages.append({
                     "role": "tool",
@@ -389,6 +415,7 @@ def run_prospect(
                 })
         else:
             # Agent is done
+            print(f"[{pid}] pipeline complete ({len(results)} steps)", flush=True)
             results.append({"final_message": msg.content})
             break
 

@@ -18,6 +18,7 @@ load_dotenv()
 
 from .orchestrator import run_prospect, handle_email_reply
 from .sms_handler import parse_inbound as parse_sms
+from .hubspot_client import provision_custom_properties
 
 app = FastAPI(title="Tenacious Conversion Engine", version="1.0.0")
 _executor = ThreadPoolExecutor(max_workers=4)
@@ -46,6 +47,17 @@ class ProspectRequest(BaseModel):
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────
+
+@app.get("/")
+def root():
+    return {
+        "name": "Tenacious Conversion Engine",
+        "version": "1.0.0",
+        "docs": "/docs",
+        "health": "/health",
+        "endpoints": ["/prospect/run", "/setup/hubspot", "/webhooks/email/reply", "/webhooks/sms/receive"],
+    }
+
 
 @app.get("/health")
 def health():
@@ -98,6 +110,13 @@ async def sms_receive_webhook(request: Request):
     parsed = parse_sms(payload)
     print(f"[SMS INBOUND] from={parsed.get('from_number')} text={parsed.get('text')}")
     return {"status": "received"}
+
+
+@app.post("/setup/hubspot")
+async def setup_hubspot():
+    """Provision HubSpot custom contact properties (safe to run repeatedly)."""
+    result = provision_custom_properties()
+    return JSONResponse(content=result)
 
 
 if __name__ == "__main__":

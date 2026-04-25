@@ -1,6 +1,6 @@
 {
   "run_id": "dev_baseline",
-  "timestamp": "2026-04-23T17:02:03.191486+00:00",
+  "timestamp": "2026-04-25T12:32:02.488245+00:00",
   "model": "openrouter/deepseek/deepseek-v3.2",
   "domain": "retail",
   "split": "base",

@@ -1,60 +1,109 @@
 {
-  "company": "Winder Research",
-  "domain": "winderresearch.com",
-  "enrichment_timestamp": "2026-04-22T08:12:39.224568+00:00",
-  "firmographics": {
-    "region": "EU",
-    "country": "GB",
-    "industries": [],
-    "num_employees": NaN,
-    "founded_date": NaN
-  },
-  "funding": {
-    "recent_rounds": [],
-    "total_rounds": 0,
-    "num_investors": NaN
-  },
-  "hiring": {
-    "open_roles_estimate": 0,
-    "engineering_velocity": "low",
-    "source": null,
-    "confidence": "low"
-  },
-  "layoffs": {
-    "recent_event": false,
-    "events": []
-  },
-  "leadership_changes": [],
+  "prospect_domain": "safaricom.co.ke",
+  "prospect_name": "Safaricom",
+  "generated_at": "2026-04-25T16:49:53.960530+00:00",
+  "primary_segment_match": "abstain",
+  "segment_confidence": 0.3,
   "ai_maturity": {
     "score": 0,
-    "confidence": "medium",
-    "raw_score": 0,
-    "max_score": 6,
-    "per_signal": {
-      "ai_ml_open_roles": {
-        "weight": 2,
-        "value": 0,
-        "evidence": "0 ML-related role keywords; velocity=low",
-        "confidence": "low"
+    "confidence": 0.6,
+    "justifications": [
+      {
+        "signal": "ai_adjacent_open_roles",
+        "status": "0 ML-related role keywords; velocity=unknown",
+        "weight": "low",
+        "confidence": "none"
       },
-      "ml_leadership_title": {
-        "weight": 2,
-        "value": 0,
-        "evidence": "no AI exec found",
+      {
+        "signal": "named_ai_ml_leadership",
+        "status": "no AI exec found",
+        "weight": "low",
         "confidence": "medium"
       },
-      "data_ml_tech_stack": {
-        "weight": 1,
-        "value": 0,
-        "evidence": "Tech stack mentions: []",
+      {
+        "signal": "modern_data_ml_stack",
+        "status": "Tech stack mentions: []",
+        "weight": "low",
         "confidence": "low"
       },
-      "exec_ai_commentary": {
-        "weight": 1,
-        "value": 0,
-        "evidence": "AI keywords in about/news text",
+      {
+        "signal": "executive_commentary",
+        "status": "AI keywords in about/news text",
+        "weight": "low",
         "confidence": "low"
       }
+    ]
+  },
+  "hiring_velocity": {
+    "open_roles_today": 0,
+    "open_roles_60_days_ago": 0,
+    "velocity_label": "insufficient_signal",
+    "signal_confidence": 0.0,
+    "sources": [
+      "builtin"
+    ]
+  },
+  "buying_window_signals": {
+    "funding_event": {
+      "detected": false
+    },
+    "layoff_event": {
+      "detected": false
+    },
+    "leadership_change": {
+      "detected": false
     }
+  },
+  "tech_stack": [],
+  "bench_to_brief_match": {
+    "required_stacks": [
+      "python"
+    ],
+    "bench_available": true,
+    "gaps": []
+  },
+  "data_sources_checked": [
+    {
+      "source": "crunchbase_odm",
+      "status": "success",
+      "fetched_at": "2026-04-25T16:49:53.960530+00:00"
+    },
+    {
+      "source": "builtin_jobs",
+      "status": "blocked",
+      "fetched_at": "2026-04-25T16:49:53.960530+00:00"
+    },
+    {
+      "source": "wellfound_jobs",
+      "status": "partial",
+      "fetched_at": "2026-04-25T16:49:53.960530+00:00"
+    },
+    {
+      "source": "layoffs_fyi",
+      "status": "blocked",
+      "fetched_at": "2026-04-25T16:49:53.960530+00:00",
+      "error_message": "js_rendered_no_rows"
+    },
+    {
+      "source": "github_public_org",
+      "status": "no_data",
+      "fetched_at": "2026-04-25T16:49:53.960530+00:00"
+    }
+  ],
+  "honesty_flags": [
+    "weak_hiring_velocity_signal",
+    "tech_stack_inferred_not_confirmed"
+  ],
+  "_capability_gap_signal": false,
+  "_icp_rationale": "Abstain \u2014 insufficient signal across all four segments",
+  "_pitch_variant": "generic_exploratory",
+  "_filters_fired": [],
+  "_disqualifiers": [],
+  "_firmographics": {
+    "region": null,
+    "country": null,
+    "industries": [],
+    "num_employees": null,
+    "founded_date": null
   }
 }

@@ -1,10 +1,10 @@
 {
-  "prospect": "Winder Research",
+  "prospect": "Safaricom",
   "sector": "",
   "size_band": "unknown",
   "prospect_ai_score": 0,
-  "peers_evaluated": 999,
-  "top_quartile_count": 249,
+  "peers_evaluated": 1000,
+  "top_quartile_count": 250,
   "top_quartile": [
     {
       "name": "Willmott Dixon",
@@ -31,6 +31,12 @@
       "num_employees": "1-10"
     },
     {
+      "name": "Winder Research",
+      "ai_score": 1,
+      "region": "EU",
+      "num_employees": NaN
+    },
+    {
       "name": "Study Crown Limited",
       "ai_score": 1,
       "region": "OC",
@@ -47,12 +53,6 @@
       "ai_score": 1,
       "region": "EU",
       "num_employees": "11-50"
-    },
-    {
-      "name": "Western Borders",
-      "ai_score": 1,
-      "region": NaN,
-      "num_employees": "1-10"
     }
   ],
   "gaps": [],

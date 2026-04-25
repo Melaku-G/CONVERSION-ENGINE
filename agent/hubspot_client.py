@@ -16,6 +16,45 @@ _client = HubSpot(access_token=_TOKEN) if _TOKEN else None
 
 _STANDARD_PROPS = {"email", "firstname", "lastname", "company", "website"}
 
+_CUSTOM_PROPS = [
+    {"name": "ai_maturity_score",     "label": "AI Maturity Score",      "type": "number",   "fieldType": "number"},
+    {"name": "icp_segment",           "label": "ICP Segment",             "type": "string",   "fieldType": "text"},
+    {"name": "icp_label",             "label": "ICP Label",               "type": "string",   "fieldType": "text"},
+    {"name": "enrichment_timestamp",  "label": "Enrichment Timestamp",    "type": "string",   "fieldType": "text"},
+    {"name": "signal_brief_url",      "label": "Signal Brief URL",        "type": "string",   "fieldType": "text"},
+    {"name": "engineering_velocity",  "label": "Engineering Velocity",    "type": "string",   "fieldType": "text"},
+]
+
+
+def provision_custom_properties() -> dict:
+    """Create missing custom contact properties in HubSpot.
+
+    Safe to run repeatedly — skips properties that already exist.
+    Run once during setup or deployment before the first prospect is processed.
+    """
+    hs = _get_client()
+    results = {"created": [], "already_exist": [], "errors": []}
+    for prop in _CUSTOM_PROPS:
+        try:
+            hs.crm.properties.core_api.create(
+                object_type="contacts",
+                property_create={
+                    "name": prop["name"],
+                    "label": prop["label"],
+                    "type": prop["type"],
+                    "fieldType": prop["fieldType"],
+                    "groupName": "contactinformation",
+                },
+            )
+            results["created"].append(prop["name"])
+        except Exception as exc:
+            msg = str(exc)
+            if "already exists" in msg.lower() or "409" in msg or "PROPERTY_ALREADY_EXISTS" in msg:
+                results["already_exist"].append(prop["name"])
+            else:
+                results["errors"].append({"property": prop["name"], "error": msg})
+    return results
+
 
 def _get_client() -> HubSpot:
     if not _client:

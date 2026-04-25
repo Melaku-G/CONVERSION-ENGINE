@@ -44,19 +44,28 @@ def run(company_name: str, domain: str = "") -> dict:
     # ── 2. Job posts ─────────────────────────────────────────────────────────
     try:
         jobs = job_posts.scrape(domain=domain or firm.get("domain", ""), company_name=company_name)
-        status = "success" if jobs.get("open_roles_estimate", 0) > 0 else "no_data"
+        if not jobs.get("data_available", True):
+            status = "blocked"
+            jobs["engineering_velocity"] = "unknown"
+        elif jobs.get("open_roles_estimate", 0) > 0:
+            status = "success"
+        else:
+            status = "no_data"
         sources_checked.append(_src("builtin_jobs", status))
         sources_checked.append(_src("wellfound_jobs", "partial"))
     except Exception as exc:
-        jobs = {}
+        jobs = {"data_available": False}
         sources_checked.append(_src("builtin_jobs", "error", str(exc)))
 
     # ── 3. Layoffs ───────────────────────────────────────────────────────────
     try:
         layoff_data = layoffs.check(company_name)
-        sources_checked.append(_src("layoffs_fyi", "success"))
+        if not layoff_data.get("data_available", True):
+            sources_checked.append(_src("layoffs_fyi", "blocked", layoff_data.get("error")))
+        else:
+            sources_checked.append(_src("layoffs_fyi", "success"))
     except Exception as exc:
-        layoff_data = {}
+        layoff_data = {"data_available": False}
         sources_checked.append(_src("layoffs_fyi", "error", str(exc)))
 
     # ── 4. AI maturity ───────────────────────────────────────────────────────
@@ -92,10 +101,14 @@ def run(company_name: str, domain: str = "") -> dict:
 
     # ── 6. Hiring velocity ───────────────────────────────────────────────────
     open_today = jobs.get("open_roles_estimate", 0)
-    velocity_label = _velocity_label(jobs.get("engineering_velocity", "low"), open_today)
-    hv_conf = {"high": 0.85, "medium": 0.55, "low": 0.3}.get(
-        jobs.get("confidence", "low"), 0.3
-    )
+    if not jobs.get("data_available", True):
+        velocity_label = "insufficient_signal"
+        hv_conf = 0.0
+    else:
+        velocity_label = _velocity_label(jobs.get("engineering_velocity", "low"), open_today)
+        hv_conf = {"high": 0.85, "medium": 0.55, "low": 0.3}.get(
+            jobs.get("confidence", "low"), 0.3
+        )
     hiring_velocity = {
         "open_roles_today": open_today,
         "open_roles_60_days_ago": jobs.get("open_roles_60_days_ago", 0),

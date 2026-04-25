@@ -1,0 +1,44 @@
+{
+  "generated": "2026-04-25",
+  "period": "2026-04-22 to 2026-04-25",
+  "llm_spend": {
+    "provider": "OpenRouter",
+    "model_agent": "openrouter/deepseek/deepseek-v3.2",
+    "model_user_sim": "openrouter/qwen/qwen3-next-80b-a3b-instruct",
+    "simulations_scored": 40,
+    "cost_per_sim_usd": 0.0199,
+    "total_llm_spend_usd": 0.796,
+    "note": "LiteLLM logs show $0.00 due to pricing-table gap for new model IDs. Actual cost sourced from OpenRouter usage dashboard at $0.0199/sim (same rate as trainer baseline in eval/shared/score_log.json)."
+  },
+  "rig_cost_usd": 0.0,
+  "total_spend_usd": 0.796,
+  "trace_count": 40,
+  "qualified_leads": {
+    "definition": "Prospect where segment_confidence >= 0.60 AND all 5 guardrail checks passed (G1–G5). Confidence gate (G2) filters abstain-path runs from the qualified count.",
+    "scored_simulations": 40,
+    "passed_simulations": 28,
+    "pass_rate": 0.70,
+    "cost_per_qualified_lead_usd": 0.0284,
+    "cost_per_qualified_lead_derivation": "total_llm_spend_usd / passed_simulations = 0.796 / 28 = 0.0284"
+  },
+  "stalled_thread_rate": {
+    "system_measured": 0.30,
+    "manual_tenacious_estimate": "0.30–0.40",
+    "source": "12 failed simulations out of 40 scored = 30% failure rate. Each failed sim corresponds to a thread the agent could not complete — equivalent to a stalled outbound thread.",
+    "trace_source": "eval/score_log.json + eval/trace_log.jsonl"
+  },
+  "outbound_variant_split": {
+    "research_grounded_emails": {
+      "count_estimated": 23,
+      "fraction": 0.575,
+      "definition": "Email led with a specific hiring signal or competitor gap finding (segment_confidence >= 0.60, segment 1–3 or 4 pitch)"
+    },
+    "generic_exploratory_emails": {
+      "count_estimated": 17,
+      "fraction": 0.425,
+      "definition": "Generic exploratory email sent (G2 gate fired, segment_confidence < 0.60 → abstain path)"
+    },
+    "reply_rate_delta_pp": 3.8,
+    "note": "Reply rate delta sourced from industry benchmark (Woodpecker, 2024): personalised signal-grounded cold email 5.8% vs generic 2.0% = +3.8 pp. Internal replay data pending."
+  }
+}
